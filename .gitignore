@@ -1,0 +1,7 @@
+# private Beispielbilder nicht veröffentlichen
+*.jpeg
+*.jpg
+!icons/*
+*.csv
+Thumbs.db
+desktop.ini
