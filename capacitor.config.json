@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.uebelst4r.buecherregal",
+  "appName": "Mein Bücherregal",
+  "webDir": "www",
+  "backgroundColor": "#2a1c17",
+  "plugins": {
+    "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "buecherregal",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "web": "node scripts/build-web.mjs",
+    "sync": "npm run web && cap sync android",
+    "apk": "npm run sync && cd android && .\\gradlew.bat assembleDebug",
+    "bundle": "npm run sync && cd android && .\\gradlew.bat bundleRelease",
+    "studio": "npm run sync && cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/preferences": "9.0.2",
+    "@capacitor/share": "9.0.2"
+  }
+}

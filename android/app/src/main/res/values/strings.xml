@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mein Bücherregal</string>
+    <string name="title_activity_main">Mein Bücherregal</string>
+    <string name="package_name">io.github.uebelst4r.buecherregal</string>
+    <string name="custom_url_scheme">io.github.uebelst4r.buecherregal</string>
+</resources>

@@ -2,7 +2,7 @@
 
 /* =========================================================
    Mein Bücherregal – gelesene Bücher als Regal, ein Regal pro Jahr
-   Daten liegen nur lokal im Browser (localStorage).
+   Daten liegen nur lokal auf dem Gerät (siehe platform.js).
    ========================================================= */
 
 const STORE = 'buecherregal.v1';
@@ -26,19 +26,26 @@ const nf = new Intl.NumberFormat('de-DE');
 function defaults() {
   return { books: [], settings: { decor: true, lights: true, wood: 'walnut', seed: 0 }, goals: {} };
 }
-function load() {
+async function load() {
+  const raw = await platform.read(STORE);
+  if (!raw) return defaults();
   try {
-    const s = JSON.parse(localStorage.getItem(STORE));
+    const s = JSON.parse(raw);
     if (s && Array.isArray(s.books)) {
       const d = defaults();
       return { books: s.books, settings: Object.assign(d.settings, s.settings), goals: s.goals || {} };
     }
-  } catch (e) { /* kaputte Daten -> neu anfangen */ }
+  } catch (e) { /* unten behandelt */ }
+  // Unlesbare Daten beiseitelegen statt sie beim nächsten Speichern zu überschreiben
+  await platform.write(STORE + '.defekt', raw);
   return defaults();
 }
-function save() { localStorage.setItem(STORE, JSON.stringify(state)); }
+function save() {
+  platform.write(STORE, JSON.stringify(state))
+    .catch(() => toast('<b>Speichern fehlgeschlagen</b><i>Ist der Gerätespeicher voll?</i>', 6000));
+}
 
-let state = load();
+let state = defaults();
 let currentYear = null;
 let newIds = new Set();
 
@@ -638,13 +645,13 @@ function showMenu() {
   };
 }
 
-function exportBackup() {
-  const blob = new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `buecherregal-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+async function exportBackup() {
+  try {
+    await platform.saveFile(`buecherregal-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify(state, null, 1), 'application/json');
+  } catch (err) {
+    toast(`<b>Backup fehlgeschlagen</b><i>${esc(err.message)}</i>`, 5000);
+  }
 }
 
 /* ---------- Ereignisse ---------- */
@@ -706,21 +713,36 @@ $('#main').addEventListener('touchend', e => {
   if (j >= 0 && j < keys.length) { currentYear = keys[j]; render(); }
 }, { passive: true });
 
-// Regalbreite ändert sich (Drehen, Fenstergröße) -> Bücher neu verteilen
-let rz, lastW = 0;
-new ResizeObserver(entries => {
-  const w = Math.round(entries[0].contentRect.width);
-  if (w === lastW) return;
-  const first = !lastW; lastW = w;
-  if (first) return;
-  clearTimeout(rz); rz = setTimeout(renderCase, 120);
-}).observe($('#case'));
-// Wenn die App über Neujahr offen bleibt: neues Regal anlegen
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+platform.onBack(() => {
+  if ($('#sheet').hidden) return false;
+  closeSheet();
+  return true;
+});
 
-render();
-if (document.fonts) document.fonts.ready.then(renderCase);
+// Erst die Daten laden, dann alles starten, was rendert oder speichert
+load().then(s => {
+  state = s;
+  render();
+  if (document.fonts) document.fonts.ready.then(renderCase);
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  // Regalbreite ändert sich (Drehen, Fenstergröße) -> Bücher neu verteilen
+  let rz, lastW = 0;
+  new ResizeObserver(entries => {
+    const w = Math.round(entries[0].contentRect.width);
+    if (w === lastW) return;
+    const first = !lastW; lastW = w;
+    if (first) return;
+    clearTimeout(rz); rz = setTimeout(renderCase, 120);
+  }).observe($('#case'));
+  // Wenn die App über Neujahr offen bleibt: neues Regal anlegen
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  document.body.inert = false;
+}).catch(err => {
+  // Bedienung bleibt gesperrt, damit vorhandene Daten nicht überschrieben werden
+  toast(`<b>Daten konnten nicht geladen werden</b><i>${esc(err.message)}</i>`, 60000);
+});
+
+// In der Android-App liegen alle Dateien lokal, dort braucht es keinen Service Worker
+if (!platform.native && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

@@ -5,3 +5,12 @@
 *.csv
 Thumbs.db
 desktop.ini
+
+# Build
+node_modules/
+www/
+
+# Signaturschlüssel niemals veröffentlichen
+*.jks
+*.keystore
+keystore.properties
